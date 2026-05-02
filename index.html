@@ -153,26 +153,20 @@
 
 <div id="setup-modal">
   <div class="modal-card">
-    <h2>Connect JSONBin sync</h2>
+    <h2>Sync setup</h2>
     <div class="sub">
-      JSONBin stores your data online so everyone sees the same expenses in real time.
-      It's free and takes 2 minutes to set up — only one person needs to do this.
+      Credentials are configured directly in <code>index.html</code> — no per-user setup needed.
       <br><br>
-      <strong>Steps:</strong><br>
-      1. Go to <a href="https://jsonbin.io" target="_blank" style="color:var(--accent)">jsonbin.io</a> and sign up (free)<br>
-      2. Click <strong>API Keys</strong> in the dashboard<br>
-      3. Copy your <strong>Master Key</strong> (starts with <code>$2b$</code>)<br>
-      4. Paste it below — the app creates its own storage automatically
+      <strong>To set up for the first time:</strong><br>
+      1. Open <code>index.html</code> in a text editor<br>
+      2. Set <code>APP_PASSWORD</code> to your group password<br>
+      3. Set <code>JSONBIN_MASTER_KEY</code> to your key from <a href="https://jsonbin.io" target="_blank" style="color:var(--accent)">jsonbin.io</a><br>
+      4. Deploy — on first load a bin is created and the ID appears in the header<br>
+      5. Copy that bin ID into <code>JSONBIN_BIN_ID</code> in the file and re-deploy<br><br>
+      After step 5, every visitor automatically loads the shared data.
     </div>
-    <div class="modal-field">
-      <label>Master Key</label>
-      <input type="text" id="setup-key" placeholder="$2b$10$..." autocomplete="off" spellcheck="false">
-      <div class="modal-note">Saved in your browser only. Share the page URL with your group — not this key.</div>
-    </div>
-    <div class="modal-error" id="setup-error"></div>
     <div class="modal-actions">
-      <button class="btn-save" onclick="saveSetup()" style="flex:1">Save &amp; connect</button>
-      <button class="btn-cancel" onclick="closeSetup()">Cancel</button>
+      <button class="btn-save" onclick="closeSetup()" style="flex:1">Got it</button>
     </div>
   </div>
 </div>
@@ -215,18 +209,27 @@
 </div>
 
 <script>
-// ── CONFIG ────────────────────────────────────────────────────────────────
-const APP_PASSWORD = 'holiday2026';   // <-- change this before deploying
-// ─────────────────────────────────────────────────────────────────────────
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CONFIG — fill these in once, then deploy. Everyone shares the same data.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const APP_PASSWORD = 'holiday2026';   // change to your group password
+
+// Step 1: sign up free at https://jsonbin.io
+// Step 2: copy your Master Key from the API Keys page (starts with $2b$)
+const JSONBIN_MASTER_KEY = '';        // paste your Master Key here e.g. '$2b$10$abc...'
+
+// Step 3: leave JSONBIN_BIN_ID blank the first time — it will be created automatically.
+// Step 4: after first load, copy the bin ID shown in the header and paste it here,
+//         then re-deploy. This prevents a new bin being created for every new visitor.
+const JSONBIN_BIN_ID = '';            // paste bin ID here after first run e.g. '6634f2...'
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const LS_STATE = 'hsplitter_state';
-const LS_BIN   = 'hsplitter_bin';
-const LS_MKEY  = 'hsplitter_mkey';
 const JBAPI    = 'https://api.jsonbin.io/v3/b';
 
 let state     = { currency:'£', people:['Alice','Bob','Carol','Dave','Emma'], expenses:[] };
-let binId     = localStorage.getItem(LS_BIN)  || '';
-let masterKey = localStorage.getItem(LS_MKEY) || '';
+let binId     = JSONBIN_BIN_ID;
+let masterKey = JSONBIN_MASTER_KEY;
 let pushTimer = null;
 let editingId = null;
 let addingNew = false;
@@ -241,23 +244,18 @@ function unlock() {
   }
   document.getElementById('lock-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
+  if (!masterKey) {
+    loadLocal(); renderAll();
+    setSyncBar('error', 'No API key configured — data is local only. See setup instructions in index.html.');
+    return;
+  }
   if (masterKey && binId)  { pullData(); }
-  else if (masterKey)       { createBin(); }
-  else                      { loadLocal(); renderAll(); openSetup(); }
+  else if (masterKey)      { createBin(); }
 }
 
-// ── Setup modal ───────────────────────────────────────────────────────────
-function openSetup()  { document.getElementById('setup-key').value = masterKey||''; document.getElementById('setup-error').textContent=''; document.getElementById('setup-modal').classList.add('open'); }
+// ── Setup modal (now admin-only, hidden from normal users) ────────────────
+function openSetup()  { document.getElementById('setup-modal').classList.add('open'); }
 function closeSetup() { document.getElementById('setup-modal').classList.remove('open'); }
-
-async function saveSetup() {
-  const key = document.getElementById('setup-key').value.trim();
-  if (!key) { document.getElementById('setup-error').textContent = 'Please enter your Master Key'; return; }
-  masterKey = key;
-  localStorage.setItem(LS_MKEY, masterKey);
-  closeSetup();
-  if (binId) await pullData(); else await createBin();
-}
 
 // ── JSONBin ───────────────────────────────────────────────────────────────
 async function createBin() {
@@ -271,10 +269,10 @@ async function createBin() {
     const d = await r.json();
     if (!r.ok) throw new Error(d.message||r.status);
     binId = d.metadata.id;
-    localStorage.setItem(LS_BIN, binId);
-    setSyncBar('ok', 'Connected! Everyone can now share this page URL.');
-    setTimeout(() => setSyncBar('',''), 4000);
+    // Show the bin ID so the user can paste it into JSONBIN_BIN_ID in the config
+    setSyncBar('ok', `Storage created! Bin ID: ${binId} — paste this into JSONBIN_BIN_ID in index.html and re-deploy.`);
     updateMeta();
+    renderAll();
   } catch(e) { setSyncBar('error', 'Could not connect: '+e.message); }
 }
 
@@ -314,7 +312,7 @@ async function pushData() {
 }
 
 function schedulePush() { saveLocal(); clearTimeout(pushTimer); pushTimer = setTimeout(pushData, 1000); }
-function saveLocal()    { localStorage.setItem(LS_STATE, JSON.stringify(state)); }
+function saveLocal()    { try { localStorage.setItem(LS_STATE, JSON.stringify(state)); } catch(e){} }
 function loadLocal()    { try { const s=localStorage.getItem(LS_STATE); if(s) state=JSON.parse(s); } catch(e){} }
 
 function setSyncBar(type, msg) {
@@ -495,9 +493,10 @@ function uid()  { return Date.now().toString(36)+Math.random().toString(36).slic
 function x(s)   { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 function updateMeta() {
-  document.getElementById('header-meta').textContent = binId
-    ? `${vp().length} people · synced via JSONBin`
-    : `${vp().length} people · local only — click ⚙ Sync to connect`;
+  const syncStatus = !masterKey ? 'no API key — edit index.html'
+    : !binId ? 'connecting…'
+    : `synced · bin: ${binId}`;
+  document.getElementById('header-meta').textContent = `${vp().length} people · ${syncStatus}`;
 }
 
 function renderAll() {
