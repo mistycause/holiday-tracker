@@ -13,7 +13,6 @@ const state = {
 
 let saveTimer;
 let remoteReady = false;
-let ignoreNextSave = false;
 let unsubscribeRemote = null;
 let supabase = null;
 
@@ -114,7 +113,6 @@ async function setupRemote() {
   }
 
   if (data?.data) {
-    ignoreNextSave = true;
     state.holidays = Array.isArray(data.data.holidays) ? data.data.holidays : [];
     state.activeHolidayId = data.data.activeHolidayId || state.holidays[0]?.id || "";
     saveLocal();
@@ -134,7 +132,6 @@ async function setupRemote() {
       payload => {
         const nextData = payload.new?.data;
         if (!nextData) return;
-        ignoreNextSave = true;
         state.holidays = Array.isArray(nextData.holidays) ? nextData.holidays : [];
         state.activeHolidayId = nextData.activeHolidayId || state.holidays[0]?.id || "";
         saveLocal();
@@ -149,11 +146,6 @@ async function setupRemote() {
 
 function queueSave() {
   saveLocal();
-  if (ignoreNextSave) {
-    ignoreNextSave = false;
-    return;
-  }
-
   if (!remoteReady || !hasSupabaseConfig()) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
