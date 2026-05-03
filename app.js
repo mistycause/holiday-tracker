@@ -50,6 +50,10 @@ function money(value) {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(value || 0);
 }
 
+function roundMoney(value) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -171,6 +175,18 @@ function showEmpty(container, text) {
   container.innerHTML = `<div class="empty">${text}</div>`;
 }
 
+function getExpenseShares(expense) {
+  if (expense.shares && typeof expense.shares === "object") {
+    return Object.fromEntries(
+      Object.entries(expense.shares).map(([personId, amount]) => [personId, roundMoney(amount)])
+    );
+  }
+
+  if (!expense.splitBetween?.length) return {};
+  const share = roundMoney(expense.amount / expense.splitBetween.length);
+  return Object.fromEntries(expense.splitBetween.map(personId => [personId, share]));
+}
+
 function renderHolidaySelect() {
   if (!state.holidays.length) {
     els.holidaySelect.innerHTML = "<option value=''>No holidays yet</option>";
@@ -205,10 +221,13 @@ function renderPeople(holiday) {
     .join("");
 
   els.splitPeople.innerHTML = holiday.people.map(person => `
-    <label class="checkbox-row">
-      <input type="checkbox" name="splitPerson" value="${person.id}" checked>
-      ${escapeHtml(person.name)}
-    </label>
+    <div class="split-row">
+      <label class="checkbox-row">
+        <input type="checkbox" name="splitPerson" value="${person.id}" checked>
+        ${escapeHtml(person.name)}
+      </label>
+      <input class="split-amount" type="number" min="0" step="0.01" placeholder="Equal" data-split-amount="${person.id}">
+    </div>
   `).join("");
 }
 
@@ -220,8 +239,12 @@ function renderExpenses(holiday) {
 
   els.expenseList.innerHTML = holiday.expenses.slice().reverse().map(expense => {
     const payer = holiday.people.find(person => person.id === expense.payerId)?.name || "Unknown";
-    const splitNames = expense.splitBetween
-      .map(id => holiday.people.find(person => person.id === id)?.name)
+    const shares = getExpenseShares(expense);
+    const splitNames = Object.entries(shares)
+      .map(([id, share]) => {
+        const name = holiday.people.find(person => person.id === id)?.name;
+        return name ? `${name} ${money(share)}` : "";
+      })
       .filter(Boolean)
       .join(", ");
 
@@ -242,10 +265,10 @@ function calculateBalances(holiday) {
   const balances = Object.fromEntries(holiday.people.map(person => [person.id, 0]));
 
   holiday.expenses.forEach(expense => {
-    if (!expense.splitBetween.length) return;
-    const share = expense.amount / expense.splitBetween.length;
+    const shares = getExpenseShares(expense);
+    if (!Object.keys(shares).length) return;
     balances[expense.payerId] = (balances[expense.payerId] || 0) + expense.amount;
-    expense.splitBetween.forEach(personId => {
+    Object.entries(shares).forEach(([personId, share]) => {
       balances[personId] = (balances[personId] || 0) - share;
     });
   });
@@ -380,7 +403,10 @@ els.peopleList.addEventListener("click", event => {
   const holiday = getActiveHoliday();
   if (!id || !holiday) return;
   holiday.people = holiday.people.filter(person => person.id !== id);
-  holiday.expenses = holiday.expenses.filter(expense => expense.payerId !== id && !expense.splitBetween.includes(id));
+  holiday.expenses = holiday.expenses.filter(expense => {
+    const shares = getExpenseShares(expense);
+    return expense.payerId !== id && !Object.keys(shares).includes(id);
+  });
   queueSave();
   render();
 });
@@ -393,17 +419,38 @@ els.expenseForm.addEventListener("submit", event => {
   const splitBetween = [...document.querySelectorAll("input[name='splitPerson']:checked")].map(input => input.value);
   if (!splitBetween.length) return;
 
+  const amount = roundMoney(els.expenseAmount.value);
+  const enteredShares = Object.fromEntries(splitBetween.map(personId => {
+    const input = document.querySelector(`[data-split-amount="${personId}"]`);
+    return [personId, roundMoney(input?.value)];
+  }).filter(([, share]) => share > 0));
+  const hasCustomShares = Object.keys(enteredShares).length > 0;
+  let shares = null;
+
+  if (hasCustomShares) {
+    const totalShares = roundMoney(Object.values(enteredShares).reduce((sum, share) => sum + share, 0));
+    if (totalShares !== amount || Object.keys(enteredShares).length !== splitBetween.length) {
+      alert("Custom split amounts must be entered for every selected person and add up to the total expense.");
+      return;
+    }
+    shares = enteredShares;
+  }
+
   holiday.expenses.push({
     id: uid(),
     description: els.expenseDescription.value.trim(),
-    amount: Number(els.expenseAmount.value),
+    amount,
     payerId: els.expensePayer.value,
     splitBetween,
+    shares,
     createdAt: new Date().toISOString()
   });
 
   els.expenseDescription.value = "";
   els.expenseAmount.value = "";
+  document.querySelectorAll("[data-split-amount]").forEach(input => {
+    input.value = "";
+  });
   queueSave();
   render();
 });

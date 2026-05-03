@@ -8,6 +8,7 @@ A simple static web app for a small group of friends to track shared holiday exp
 - Multiple holidays or events
 - Different attendees per holiday
 - Expenses with payer, amount, description, and custom split participants
+- Optional custom per-person split amounts for uneven bills
 - Automatic balances and suggested repayments
 - Local browser storage by default
 - Optional Supabase live sync so everyone sees the same data
@@ -22,7 +23,7 @@ The shared password in this app is a convenience gate, not strong security. Beca
 Open `app.js` and change:
 
 ```js
-const SHARED_PASSWORD = "change-me";
+const SHARED_PASSWORD = "Respect";
 ```
 
 ## Run locally
@@ -40,6 +41,10 @@ Then open:
 ```text
 http://localhost:8000
 ```
+
+## Custom expense splits
+
+When adding an expense, leave the per-person amount boxes blank to split the bill equally between selected people. To split unevenly, enter an amount for every selected person. The custom amounts must add up to the total expense.
 
 ## Enable shared live data with Supabase
 
