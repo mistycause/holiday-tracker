@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const SHARED_PASSWORD = "change-me";
+const SHARED_PASSWORD = "Respect";
 const SUPABASE_URL = "https://uybxzpejfzlvipgtwwio.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Bu7XpgEZ6g4DHvXoJxERGg_DBVhzZAd";
 const SUPABASE_TABLE = "app_state";
