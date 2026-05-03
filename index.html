@@ -1,509 +1,114 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Holiday Splitter</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #f5f0e8;
-    --surface: #fffef9;
-    --border: #d4c9b0;
-    --border-light: #e8e0ce;
-    --ink: #1a1610;
-    --ink-muted: #6b6250;
-    --ink-faint: #a09880;
-    --accent: #c84b2f;
-    --accent-light: #f9ece8;
-    --green: #2a7a4b;
-    --green-light: #e8f5ee;
-    --amber: #b8621a;
-    --amber-light: #fdf3e8;
-    --radius: 6px;
-    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.04);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; font-size: 15px; line-height: 1.5; }
-
-  /* Lock */
-  #lock-screen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 100; }
-  .lock-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 2.5rem 2rem; width: 340px; text-align: center; box-shadow: var(--shadow); }
-  .lock-card h1 { font-family: 'DM Serif Display', serif; font-size: 28px; font-weight: 400; margin-bottom: 6px; }
-  .lock-card p { color: var(--ink-muted); font-size: 14px; margin-bottom: 1.5rem; }
-  .lock-card input { width: 100%; padding: 10px 14px; font-size: 15px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--ink); margin-bottom: 10px; font-family: inherit; text-align: center; letter-spacing: 2px; }
-  .lock-card input:focus { outline: none; border-color: var(--accent); }
-  .lock-error { color: var(--accent); font-size: 13px; min-height: 18px; margin-bottom: 10px; }
-
-  /* Sync bar */
-  #sync-bar { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 50; padding: 8px 16px; font-size: 13px; text-align: center; }
-  #sync-bar.syncing { display: block; background: var(--amber-light); color: var(--amber); border-bottom: 1px solid #e8d0b0; }
-  #sync-bar.error   { display: block; background: var(--accent-light); color: var(--accent); border-bottom: 1px solid #f0c0b0; }
-  #sync-bar.ok      { display: block; background: var(--green-light); color: var(--green); border-bottom: 1px solid #b0dcbe; }
-
-  /* App */
-  #app { display: none; max-width: 860px; margin: 0 auto; padding: 3.5rem 1rem 4rem; }
-  header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 2rem; gap: 1rem; flex-wrap: wrap; }
-  header h1 { font-family: 'DM Serif Display', serif; font-size: 36px; font-weight: 400; line-height: 1.1; }
-  header h1 span { color: var(--accent); }
-  .header-meta { font-size: 13px; color: var(--ink-muted); margin-top: 4px; }
-  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .currency-row { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 12px; font-size: 13px; color: var(--ink-muted); }
-  .currency-row input { width: 36px; border: none; background: none; font-size: 15px; font-weight: 500; text-align: center; color: var(--ink); font-family: inherit; }
-  .currency-row input:focus { outline: none; }
-
-  /* Tabs */
-  .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
-  .tab { padding: 9px 20px; font-size: 14px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; color: var(--ink-muted); margin-bottom: -1px; font-family: inherit; transition: color 0.15s; }
-  .tab.active { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
-  .tab:hover:not(.active) { color: var(--ink); }
-  .panel { display: none; }
-  .panel.active { display: block; }
-
-  /* People */
-  .people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .person-chip { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
-  .person-chip input { flex: 1; border: none; background: none; font-size: 14px; color: var(--ink); font-family: inherit; min-width: 0; }
-  .person-chip input:focus { outline: none; }
-  .person-chip input::placeholder { color: var(--ink-faint); }
-
-  /* Buttons */
-  .btn-primary { background: var(--ink); color: #fff; border: none; border-radius: var(--radius); padding: 10px 24px; font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer; width: 100%; }
-  .btn-primary:hover { background: #3a3020; }
-  .btn-secondary { background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 16px; font-size: 13px; color: var(--ink-muted); cursor: pointer; font-family: inherit; transition: all 0.15s; }
-  .btn-secondary:hover { border-color: var(--ink); color: var(--ink); }
-  .btn-remove { background: none; border: none; cursor: pointer; color: var(--ink-faint); font-size: 16px; line-height: 1; padding: 0 2px; }
-  .btn-remove:hover { color: var(--accent); }
-
-  /* Expense cards */
-  .expense-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; }
-  .expense-card.editing { border-color: var(--accent); }
-  .expense-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-  .expense-title { font-size: 15px; font-weight: 500; }
-  .expense-sub { font-size: 13px; color: var(--ink-muted); margin-top: 2px; }
-  .expense-amount { font-size: 20px; font-weight: 500; white-space: nowrap; }
-  .expense-actions { display: flex; gap: 6px; margin-top: 10px; }
-  .btn-sm { font-size: 12px; color: var(--ink-muted); background: none; border: 1px solid var(--border-light); border-radius: 4px; padding: 3px 10px; cursor: pointer; font-family: inherit; transition: all 0.15s; }
-  .btn-sm:hover { border-color: var(--ink); color: var(--ink); }
-  .btn-sm.danger:hover { border-color: var(--accent); color: var(--accent); }
-
-  /* Forms */
-  .expense-form { margin-top: 12px; border-top: 1px solid var(--border-light); padding-top: 12px; }
-  .form-row { display: grid; gap: 10px; margin-bottom: 10px; }
-  .form-row.cols2 { grid-template-columns: 1fr 1fr; }
-  .field label { font-size: 12px; color: var(--ink-muted); display: block; margin-bottom: 4px; }
-  .field input, .field select { width: 100%; padding: 8px 10px; font-size: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--ink); font-family: inherit; }
-  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
-  .form-actions { display: flex; gap: 8px; }
-  .btn-save { background: var(--ink); color: #fff; border: none; border-radius: var(--radius); padding: 8px 18px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; }
-  .btn-save:hover { background: #3a3020; }
-  .btn-cancel { background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 14px; font-size: 13px; color: var(--ink-muted); cursor: pointer; font-family: inherit; }
-  .add-expense-card { border: 1px dashed var(--border); border-radius: var(--radius); padding: 14px 16px; }
-
-  /* Settle */
-  .totals-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
-  .total-chip { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
-  .total-chip .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-faint); margin-bottom: 4px; }
-  .total-chip .val { font-size: 22px; font-weight: 500; }
-  .balance-item { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; }
-  .badge { font-size: 13px; font-weight: 500; padding: 4px 12px; border-radius: 20px; }
-  .badge.pos { background: var(--green-light); color: var(--green); }
-  .badge.neg { background: var(--accent-light); color: var(--accent); }
-  .badge.zero { background: var(--border-light); color: var(--ink-muted); }
-  .transfer-item { display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: var(--amber-light); border: 1px solid #e8d0b0; border-radius: var(--radius); margin-bottom: 8px; font-size: 14px; }
-  .transfer-item .amt { margin-left: auto; font-weight: 500; font-size: 15px; }
-  .sec-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-faint); margin-bottom: 10px; margin-top: 1.5rem; }
-  .sec-head:first-child { margin-top: 0; }
-  .empty { text-align: center; padding: 3rem 1rem; color: var(--ink-faint); font-size: 14px; }
-
-  /* Setup modal */
-  #setup-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; align-items: center; justify-content: center; padding: 1rem; }
-  #setup-modal.open { display: flex; }
-  .modal-card { background: var(--surface); border-radius: 12px; padding: 2rem; width: 460px; max-width: 100%; box-shadow: var(--shadow); }
-  .modal-card h2 { font-family: 'DM Serif Display', serif; font-size: 22px; font-weight: 400; margin-bottom: 8px; }
-  .modal-card .sub { font-size: 13px; color: var(--ink-muted); margin-bottom: 1.2rem; line-height: 1.7; }
-  .modal-field { margin-bottom: 14px; }
-  .modal-field label { font-size: 12px; color: var(--ink-muted); display: block; margin-bottom: 5px; }
-  .modal-field input { width: 100%; padding: 9px 12px; font-size: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--ink); font-family: inherit; }
-  .modal-field input:focus { outline: none; border-color: var(--accent); }
-  .modal-note { font-size: 12px; color: var(--ink-faint); margin-top: 5px; line-height: 1.5; }
-  .modal-error { color: var(--accent); font-size: 13px; min-height: 18px; margin-bottom: 8px; }
-  .modal-actions { display: flex; gap: 8px; }
-
-  @media (max-width: 520px) {
-    header { flex-direction: column; }
-    .form-row.cols2 { grid-template-columns: 1fr; }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shared Holiday Expenses</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-
-<div id="lock-screen">
-  <div class="lock-card">
-    <h1>Holiday <span style="color:var(--accent)">Splitter</span></h1>
-    <p>Enter the group password to continue</p>
-    <input type="password" id="pw-input" placeholder="password" onkeydown="if(event.key==='Enter')unlock()">
-    <div class="lock-error" id="pw-error"></div>
-    <button class="btn-primary" onclick="unlock()">Enter</button>
-  </div>
-</div>
-
-<div id="sync-bar"></div>
-
-<div id="setup-modal">
-  <div class="modal-card">
-    <h2>Sync setup</h2>
-    <div class="sub">
-      Credentials are configured directly in <code>index.html</code> — no per-user setup needed.
-      <br><br>
-      <strong>To set up for the first time:</strong><br>
-      1. Open <code>index.html</code> in a text editor<br>
-      2. Set <code>APP_PASSWORD</code> to your group password<br>
-      3. Set <code>JSONBIN_MASTER_KEY</code> to your key from <a href="https://jsonbin.io" target="_blank" style="color:var(--accent)">jsonbin.io</a><br>
-      4. Deploy — on first load a bin is created and the ID appears in the header<br>
-      5. Copy that bin ID into <code>JSONBIN_BIN_ID</code> in the file and re-deploy<br><br>
-      After step 5, every visitor automatically loads the shared data.
-    </div>
-    <div class="modal-actions">
-      <button class="btn-save" onclick="closeSetup()" style="flex:1">Got it</button>
-    </div>
-  </div>
-</div>
-
-<div id="app">
-  <header>
-    <div>
-      <h1>Holiday <span>Splitter</span></h1>
-      <div class="header-meta" id="header-meta"></div>
-    </div>
-    <div class="header-right">
-      <div class="currency-row">
-        <span>Currency</span>
-        <input type="text" id="currency-input" value="£" maxlength="3" oninput="state.currency=this.value||'£';schedulePush()">
-      </div>
-      <button class="btn-secondary" onclick="pullData()" style="font-size:13px">↻ Refresh</button>
-      <button class="btn-secondary" onclick="openSetup()" style="font-size:13px">⚙ Sync</button>
-    </div>
-  </header>
-
-  <div class="tabs">
-    <button class="tab active" data-tab="people"   onclick="switchTab('people')">People</button>
-    <button class="tab"        data-tab="expenses" onclick="switchTab('expenses')">Expenses</button>
-    <button class="tab"        data-tab="settle"   onclick="switchTab('settle')">Settle up</button>
-  </div>
-
-  <div class="panel active" id="tab-people">
-    <div class="people-grid" id="people-grid"></div>
-    <button class="btn-secondary" onclick="addPerson()">+ Add person</button>
-  </div>
-
-  <div class="panel" id="tab-expenses">
-    <div id="expense-list"></div>
-    <div class="add-expense-card" id="add-area"></div>
-  </div>
-
-  <div class="panel" id="tab-settle">
-    <div id="settle-content"></div>
-  </div>
-</div>
-
-<script>
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  CONFIG — fill these in once, then deploy. Everyone shares the same data.
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const APP_PASSWORD = 'respect';   // change to your group password
-
-// Step 1: sign up free at https://jsonbin.io
-// Step 2: copy your Master Key from the API Keys page (starts with $2b$)
-const JSONBIN_MASTER_KEY = '$2a$10$mp7ODkZsYn42NMxH6wLW8OJAjVjtWAXfTZ.VdPYH7DLFMrAy24QF2';        // paste your Master Key here e.g. '$2b$10$abc...'
-
-// Step 3: leave JSONBIN_BIN_ID blank the first time — it will be created automatically.
-// Step 4: after first load, copy the bin ID shown in the header and paste it here,
-//         then re-deploy. This prevents a new bin being created for every new visitor.
-const JSONBIN_BIN_ID = '';            // paste bin ID here after first run e.g. '6634f2...'
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-const LS_STATE = 'hsplitter_state';
-const JBAPI    = 'https://api.jsonbin.io/v3/b';
-
-let state     = { currency:'£', people:['Alice','Bob','Carol','Dave','Emma'], expenses:[] };
-let binId     = JSONBIN_BIN_ID;
-let masterKey = JSONBIN_MASTER_KEY;
-let pushTimer = null;
-let editingId = null;
-let addingNew = false;
-
-// ── Auth ──────────────────────────────────────────────────────────────────
-function unlock() {
-  if (document.getElementById('pw-input').value !== APP_PASSWORD) {
-    document.getElementById('pw-error').textContent = 'Incorrect password';
-    document.getElementById('pw-input').value = '';
-    document.getElementById('pw-input').focus();
-    return;
-  }
-  document.getElementById('lock-screen').style.display = 'none';
-  document.getElementById('app').style.display = 'block';
-  if (!masterKey) {
-    loadLocal(); renderAll();
-    setSyncBar('error', 'No API key configured — data is local only. See setup instructions in index.html.');
-    return;
-  }
-  if (masterKey && binId)  { pullData(); }
-  else if (masterKey)      { createBin(); }
-}
-
-// ── Setup modal (now admin-only, hidden from normal users) ────────────────
-function openSetup()  { document.getElementById('setup-modal').classList.add('open'); }
-function closeSetup() { document.getElementById('setup-modal').classList.remove('open'); }
-
-// ── JSONBin ───────────────────────────────────────────────────────────────
-async function createBin() {
-  setSyncBar('syncing', 'Creating shared storage…');
-  try {
-    const r = await fetch(JBAPI, {
-      method: 'POST',
-      headers: { 'Content-Type':'application/json', 'X-Master-Key':masterKey, 'X-Bin-Name':'holiday-splitter', 'X-Bin-Private':'false' },
-      body: JSON.stringify(state)
-    });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.message||r.status);
-    binId = d.metadata.id;
-    // Show the bin ID so the user can paste it into JSONBIN_BIN_ID in the config
-    setSyncBar('ok', `Storage created! Bin ID: ${binId} — paste this into JSONBIN_BIN_ID in index.html and re-deploy.`);
-    updateMeta();
-    renderAll();
-  } catch(e) { setSyncBar('error', 'Could not connect: '+e.message); }
-}
-
-async function pullData() {
-  if (!masterKey||!binId) return;
-  setSyncBar('syncing','Syncing…');
-  try {
-    const r = await fetch(`${JBAPI}/${binId}/latest`, { headers:{'X-Master-Key':masterKey} });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.message||r.status);
-    state = d.record;
-    saveLocal();
-    setSyncBar('ok','Up to date');
-    setTimeout(() => setSyncBar('',''), 2000);
-    renderAll();
-  } catch(e) {
-    setSyncBar('error','Sync failed: '+e.message);
-    loadLocal(); renderAll();
-  }
-}
-
-async function pushData() {
-  if (!masterKey||!binId) { saveLocal(); return; }
-  setSyncBar('syncing','Saving…');
-  try {
-    const r = await fetch(`${JBAPI}/${binId}`, {
-      method:'PUT',
-      headers:{'Content-Type':'application/json','X-Master-Key':masterKey},
-      body: JSON.stringify(state)
-    });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.message||r.status);
-    saveLocal();
-    setSyncBar('ok','Saved');
-    setTimeout(() => setSyncBar('',''), 2000);
-  } catch(e) { setSyncBar('error','Save failed: '+e.message); saveLocal(); }
-}
-
-function schedulePush() { saveLocal(); clearTimeout(pushTimer); pushTimer = setTimeout(pushData, 1000); }
-function saveLocal()    { try { localStorage.setItem(LS_STATE, JSON.stringify(state)); } catch(e){} }
-function loadLocal()    { try { const s=localStorage.getItem(LS_STATE); if(s) state=JSON.parse(s); } catch(e){} }
-
-function setSyncBar(type, msg) {
-  const b = document.getElementById('sync-bar');
-  b.className = type; b.textContent = msg;
-  b.style.display = type ? 'block' : 'none';
-}
-
-// ── Tabs ──────────────────────────────────────────────────────────────────
-function switchTab(name) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab===name));
-  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  document.getElementById('tab-'+name).classList.add('active');
-  if (name==='expenses') renderExpenses();
-  if (name==='settle')   renderSettle();
-}
-
-// ── People ────────────────────────────────────────────────────────────────
-function renderPeople() {
-  document.getElementById('people-grid').innerHTML = state.people.map((n,i) => `
-    <div class="person-chip">
-      <input type="text" value="${x(n)}" placeholder="Name"
-        oninput="state.people[${i}]=this.value;schedulePush()"
-        onblur="cleanupPeople()">
-      ${state.people.length>2 ? `<button class="btn-remove" onclick="removePerson(${i})">×</button>` : ''}
-    </div>`).join('');
-  updateMeta();
-}
-function addPerson()    { state.people.push(''); schedulePush(); renderPeople(); const els=document.querySelectorAll('.person-chip input'); els[els.length-1].focus(); }
-function removePerson(i){ if(state.people.length<=2)return; state.people.splice(i,1); schedulePush(); renderPeople(); }
-function cleanupPeople(){ while(state.people.length>2 && !state.people[state.people.length-1].trim()) state.people.pop(); schedulePush(); renderPeople(); }
-function vp()           { return state.people.filter(p=>p.trim()); }
-
-// ── Expenses ──────────────────────────────────────────────────────────────
-function renderExpenses() {
-  const list = document.getElementById('expense-list');
-  const add  = document.getElementById('add-area');
-
-  list.innerHTML = state.expenses.length===0 && !addingNew
-    ? '<div class="empty">No expenses yet</div>'
-    : state.expenses.map(e => `
-        <div class="expense-card ${editingId===e.id?'editing':''}">
-          ${editingId===e.id ? eForm(e,false) : eSummary(e)}
-        </div>`).join('');
-
-  if (addingNew) {
-    add.innerHTML = eForm(null,true);
-    add.style.cssText = 'border:1px solid var(--accent);border-radius:var(--radius);padding:14px 16px;';
-  } else {
-    add.innerHTML = `<button class="btn-secondary" style="width:100%" onclick="startAdd()">+ Add expense</button>`;
-    add.style.cssText = 'border:1px dashed var(--border);border-radius:var(--radius);padding:14px 16px;';
-  }
-}
-
-function eSummary(e) {
-  const people = vp();
-  const share  = e.split==='equal'&&people.length ? ` · ${cur()}${(parseFloat(e.amount||0)/people.length).toFixed(2)} each` : '';
-  return `
-    <div class="expense-header">
+  <main class="shell">
+    <section id="lockScreen" class="card lock-card">
       <div>
-        <div class="expense-title">${x(e.desc||'Unnamed expense')}</div>
-        <div class="expense-sub">Paid by ${x(e.paidBy)}${share}</div>
+        <p class="eyebrow">Friends only</p>
+        <h1>Shared Holiday Expenses</h1>
+        <p class="muted">Enter the shared password to manage holidays, attendees, and custom-split group bills.</p>
       </div>
-      <div class="expense-amount">${cur()}${parseFloat(e.amount||0).toFixed(2)}</div>
-    </div>
-    <div class="expense-actions">
-      <button class="btn-sm" onclick="startEdit('${e.id}')">Edit</button>
-      <button class="btn-sm danger" onclick="delExpense('${e.id}')">Delete</button>
-    </div>`;
-}
+      <form id="passwordForm" class="stack">
+        <label>
+          Shared password
+          <input id="passwordInput" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit">Unlock</button>
+        <p id="passwordError" class="error" hidden>That password is not correct.</p>
+      </form>
+    </section>
 
-function eForm(e, isNew) {
-  const opts = vp().map(p=>`<option value="${x(p)}" ${e&&e.paidBy===p?'selected':''}>${x(p)}</option>`).join('');
-  return `
-    <div class="expense-form">
-      <div class="form-row cols2">
-        <div class="field"><label>Description</label>
-          <input type="text" id="f-desc" placeholder="e.g. Dinner" value="${x(e?e.desc:'')}"></div>
-        <div class="field"><label>Paid by</label>
-          <select id="f-paidby">${opts}</select></div>
-      </div>
-      <div class="form-row cols2">
-        <div class="field"><label>Amount (${x(cur())})</label>
-          <input type="number" id="f-amt" min="0" step="0.01" placeholder="0.00" value="${e?e.amount:''}"></div>
-        <div class="field"><label>Split</label>
-          <select id="f-split">
-            <option value="equal" ${!e||e.split==='equal'?'selected':''}>Equal among all</option>
-            <option value="payer" ${e&&e.split==='payer'?'selected':''}>Payer only (no split)</option>
-          </select></div>
-      </div>
-      <div class="form-actions">
-        <button class="btn-save" onclick="${isNew?'saveNew()': `saveEdit('${e.id}')`}">${isNew?'Add expense':'Save changes'}</button>
-        <button class="btn-cancel" onclick="${isNew?'cancelAdd()':'cancelEdit()'}">Cancel</button>
-      </div>
-    </div>`;
-}
+    <section id="appScreen" hidden>
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Group trips</p>
+          <h1>Shared Holiday Expenses</h1>
+          <p id="syncStatus" class="muted">Loading data…</p>
+        </div>
+        <button id="lockButton" class="secondary">Lock</button>
+      </header>
 
-function startAdd()   { editingId=null; addingNew=true;  renderExpenses(); document.getElementById('f-desc')?.focus(); }
-function cancelAdd()  { addingNew=false; renderExpenses(); }
-function startEdit(id){ editingId=id; addingNew=false; renderExpenses(); document.getElementById('f-desc')?.focus(); }
-function cancelEdit() { editingId=null; renderExpenses(); }
+      <section class="grid two">
+        <article class="card">
+          <h2>Create holiday</h2>
+          <form id="holidayForm" class="stack">
+            <label>
+              Holiday name
+              <input id="holidayName" placeholder="Portugal 2026" required>
+            </label>
+            <button type="submit">Add holiday</button>
+          </form>
+        </article>
 
-function saveNew() {
-  const amt = parseFloat(document.getElementById('f-amt').value);
-  if (!amt||amt<=0) { document.getElementById('f-amt').focus(); return; }
-  state.expenses.push({ id:uid(), desc:document.getElementById('f-desc').value.trim(), paidBy:document.getElementById('f-paidby').value, amount:amt, split:document.getElementById('f-split').value });
-  addingNew=false; schedulePush(); renderExpenses();
-}
+        <article class="card">
+          <h2>Active holiday</h2>
+          <label>
+            Choose holiday
+            <select id="holidaySelect"></select>
+          </label>
+        </article>
+      </section>
 
-function saveEdit(id) {
-  const i = state.expenses.findIndex(e=>e.id===id); if(i===-1)return;
-  state.expenses[i] = { id, desc:document.getElementById('f-desc').value.trim(), paidBy:document.getElementById('f-paidby').value, amount:parseFloat(document.getElementById('f-amt').value)||0, split:document.getElementById('f-split').value };
-  editingId=null; schedulePush(); renderExpenses();
-}
+      <section id="holidayWorkspace" hidden class="workspace">
+        <section class="grid two">
+          <article class="card">
+            <h2>People attending</h2>
+            <form id="personForm" class="inline-form">
+              <input id="personName" placeholder="Friend name" required>
+              <button type="submit">Add</button>
+            </form>
+            <div id="peopleList" class="pill-list"></div>
+          </article>
 
-function delExpense(id) {
-  if(!confirm('Delete this expense?'))return;
-  state.expenses=state.expenses.filter(e=>e.id!==id);
-  schedulePush(); renderExpenses();
-}
+          <article class="card">
+            <h2>Add expense</h2>
+            <form id="expenseForm" class="stack">
+              <label>
+                Description
+                <input id="expenseDescription" placeholder="Dinner, taxi, villa deposit" required>
+              </label>
+              <div class="grid two compact">
+                <label>
+                  Amount
+                  <input id="expenseAmount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+                </label>
+                <label>
+                  Paid by
+                  <select id="expensePayer" required></select>
+                </label>
+              </div>
+              <fieldset>
+                <legend>Split between</legend>
+                <div id="splitPeople" class="checkbox-list"></div>
+              </fieldset>
+              <button type="submit">Add expense</button>
+            </form>
+          </article>
+        </section>
 
-// ── Settle up ─────────────────────────────────────────────────────────────
-function renderSettle() {
-  const people = vp();
-  const el = document.getElementById('settle-content');
-  if (people.length<2) { el.innerHTML='<div class="empty">Add at least 2 people first</div>'; return; }
+        <section class="grid two">
+          <article class="card">
+            <h2>Expenses</h2>
+            <div id="expenseList" class="expense-list"></div>
+          </article>
 
-  const bal={}; people.forEach(p=>bal[p]=0);
-  let total=0, count=0;
-  state.expenses.forEach(e=>{
-    const amt=parseFloat(e.amount||0);
-    if(!amt||!e.paidBy||!bal.hasOwnProperty(e.paidBy))return;
-    total+=amt; count++;
-    if(e.split==='equal'){ const s=amt/people.length; people.forEach(p=>{bal[p]-=s;}); bal[e.paidBy]+=amt; }
-  });
+          <article class="card accent">
+            <h2>Balances</h2>
+            <div id="balanceList" class="balance-list"></div>
+            <h3>Suggested repayments</h3>
+            <div id="settlementList" class="settlement-list"></div>
+          </article>
+        </section>
+      </section>
+    </section>
+  </main>
 
-  let html=`<div class="totals-bar">
-    <div class="total-chip"><div class="lbl">Total spent</div><div class="val">${cur()}${total.toFixed(2)}</div></div>
-    <div class="total-chip"><div class="lbl">Expenses</div><div class="val">${count}</div></div>
-    <div class="total-chip"><div class="lbl">People</div><div class="val">${people.length}</div></div>
-    <div class="total-chip"><div class="lbl">Per person</div><div class="val">${cur()}${(people.length?total/people.length:0).toFixed(2)}</div></div>
-  </div>`;
-
-  const sorted=Object.entries(bal).sort((a,b)=>b[1]-a[1]);
-  html+=`<div class="sec-head">Balances</div>`;
-  sorted.forEach(([name,b])=>{
-    const cls=b>0.01?'pos':b<-0.01?'neg':'zero';
-    const lbl=b>0.01?`gets back ${cur()}${Math.abs(b).toFixed(2)}`:b<-0.01?`owes ${cur()}${Math.abs(b).toFixed(2)}`:'settled up';
-    html+=`<div class="balance-item"><div class="balance-name">${x(name)}</div><span class="badge ${cls}">${lbl}</span></div>`;
-  });
-
-  const owes=sorted.filter(([,b])=>b<-0.01).map(([n,b])=>({name:n,b}));
-  const owed=sorted.filter(([,b])=>b>0.01).map(([n,b])=>({name:n,b}));
-  const xfers=[];
-  const oc=owes.map(o=>({...o})), ec=owed.map(o=>({...o}));
-  let oi=0,ei=0;
-  while(oi<oc.length&&ei<ec.length){
-    const a=Math.min(-oc[oi].b,ec[ei].b);
-    if(a>0.005)xfers.push({from:oc[oi].name,to:ec[ei].name,a});
-    oc[oi].b+=a; ec[ei].b-=a;
-    if(Math.abs(oc[oi].b)<0.005)oi++;
-    if(Math.abs(ec[ei].b)<0.005)ei++;
-  }
-  if(xfers.length){
-    html+=`<div class="sec-head">Transfers to settle up</div>`;
-    xfers.forEach(t=>{
-      html+=`<div class="transfer-item"><span style="font-weight:500">${x(t.from)}</span><span style="color:var(--ink-faint)">→</span><span style="font-weight:500">${x(t.to)}</span><span class="amt">${cur()}${t.a.toFixed(2)}</span></div>`;
-    });
-  } else if(count>0) {
-    html+=`<div class="balance-item" style="background:var(--green-light);border-color:#b0dcbe;margin-top:1rem;"><span style="color:var(--green);font-weight:500">Everyone is settled up!</span></div>`;
-  }
-  el.innerHTML=html;
-}
-
-// ── Utils ─────────────────────────────────────────────────────────────────
-function cur()  { return state.currency||'£'; }
-function uid()  { return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
-function x(s)   { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-
-function updateMeta() {
-  const syncStatus = !masterKey ? 'no API key — edit index.html'
-    : !binId ? 'connecting…'
-    : `synced · bin: ${binId}`;
-  document.getElementById('header-meta').textContent = `${vp().length} people · ${syncStatus}`;
-}
-
-function renderAll() {
-  document.getElementById('currency-input').value = state.currency||'£';
-  renderPeople(); renderExpenses(); updateMeta();
-  if(document.querySelector('.tab.active')?.dataset?.tab==='settle') renderSettle();
-}
-</script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
